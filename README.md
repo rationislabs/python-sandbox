@@ -9,6 +9,7 @@ tests and README. Some need Python 3.15, some run on 3.14.
 | [red-tide](red-tide/) | 3.15t | Red-tide bloom prediction; Optuna threads with the GIL on and off; lazy imports |
 | [kmeans-threads](kmeans-threads/) | 3.15t | One k-means five ways (loop, threads, processes, numpy, numpy in threads), GIL on and off |
 | [char-model](char-model/) | 3.14 | A character-level language model in plain numpy, trained on these READMEs |
+| [hogwild](hogwild/) | 3.15t | char-model trained by threads writing into shared weights without locks, GIL off and on |
 
 Run one:
 
