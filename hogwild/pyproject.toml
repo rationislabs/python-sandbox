@@ -1,0 +1,23 @@
+[project]
+name = "hogwild"
+version = "0.1.0"
+description = "char-model trained by lock-free threads on Python 3.15t, GIL off and on"
+authors = [
+    { name = "Rationis Labs", email = "25407388+rationislabs@users.noreply.github.com" }
+]
+requires-python = ">=3.15"
+dependencies = ["numpy>=2.5.4", "char-model"]
+
+[tool.uv.sources]
+char-model = { path = "../char-model", editable = true }
+
+[dependency-groups]
+# Same ruff pin as the other experiments (0.15 cannot parse `lazy import`).
+dev = ["ruff==0.17.1", "pytest>=9.1"]
+
+[project.scripts]
+hogwild = "hogwild.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
