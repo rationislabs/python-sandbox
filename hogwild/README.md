@@ -26,48 +26,50 @@ question: how much sooner does the model reach a good score, and what do the col
 
 ## Results
 
-AMD Ryzen 5 2500U (4 cores, 8 threads), Python 3.15.0 free-threaded, numpy 2.5.5, load average
-1.47 at the start. The whole bench took 11 minutes.
+AMD Ryzen 5 2500U (4 cores, 8 threads), Python 3.15.0 free-threaded, numpy 2.5.5. Load average
+0.74 when the GIL-off half started and 2.07 when the GIL-on half started (mostly the bench's own
+threads). Each seed runs both variants at every thread count back to back, alternating which
+goes first, so background load cannot favour one of them. The whole bench took 10 minutes.
 
 | variant | threads | GIL | reached | seconds to target | global steps to target | steps/s | best val bpc | speedup vs 1 thread |
 |---|---:|---|---:|---:|---:|---:|---:|---:|
-| hogwild | 1 | off | 4/5 | 6.86 | 1150 | 171.6 | 4.193 | 1.00 |
-| hogwild | 2 | off | 3/5 | 3.58 | 1050 | 282.2 | 4.197 | 1.92 |
-| hogwild | 4 | off | 3/5 | 4.03 | 1250 | 309.6 | 4.193 | 1.70 |
-| hogwild | 8 | off | 2/5 | 3.32 | 1375 | 430.7 | 4.209 | – |
-| locked | 1 | off | 4/5 | 6.46 | 1150 | 192.1 | 4.193 | 1.00 |
-| locked | 2 | off | 3/5 | 3.46 | 1000 | 316.0 | 4.200 | 1.87 |
-| locked | 4 | off | 3/5 | 2.70 | 1250 | 462.8 | 4.186 | 2.40 |
-| locked | 8 | off | 2/5 | 2.86 | 1400 | 501.3 | 4.215 | – |
-| hogwild | 1 | on | 4/5 | 5.39 | 1150 | 216.3 | 4.193 | 1.00 |
-| hogwild | 2 | on | 3/5 | 3.13 | 1000 | 322.1 | 4.198 | 1.72 |
-| hogwild | 4 | on | 3/5 | 2.96 | 1250 | 421.8 | 4.193 | 1.82 |
-| hogwild | 8 | on | 2/5 | 3.02 | 1375 | 453.9 | 4.207 | – |
-| locked | 1 | on | 4/5 | 5.27 | 1150 | 217.1 | 4.193 | 1.00 |
-| locked | 2 | on | 3/5 | 3.12 | 1000 | 320.6 | 4.196 | 1.69 |
-| locked | 4 | on | 4/5 | 3.26 | 1375 | 424.1 | 4.190 | 1.62 |
-| locked | 8 | on | 2/5 | 3.01 | 1400 | 466.3 | 4.222 | – |
+| hogwild | 1 | off | 4/5 | 5.27 | 1150 | 219.8 | 4.193 | 1.00 |
+| hogwild | 2 | off | 3/5 | 2.73 | 1050 | 367.1 | 4.193 | 1.93 |
+| hogwild | 4 | off | 4/5 | 2.62 | 1375 | 550.8 | 4.188 | 2.01 |
+| hogwild | 8 | off | 3/5 | 2.95 | 1450 | 494.9 | 4.198 | 1.79 |
+| locked | 1 | off | 4/5 | 5.27 | 1150 | 218.5 | 4.193 | 1.00 |
+| locked | 2 | off | 3/5 | 2.96 | 1000 | 358.3 | 4.197 | 1.78 |
+| locked | 4 | off | 3/5 | 2.35 | 1250 | 513.0 | 4.191 | 2.24 |
+| locked | 8 | off | 2/5 | 2.45 | 1375 | 535.7 | 4.202 | – |
+| hogwild | 1 | on | 4/5 | 5.38 | 1150 | 219.4 | 4.193 | 1.00 |
+| hogwild | 2 | on | 3/5 | 3.19 | 1000 | 327.0 | 4.195 | 1.69 |
+| hogwild | 4 | on | 4/5 | 3.27 | 1375 | 402.6 | 4.186 | 1.64 |
+| hogwild | 8 | on | 2/5 | 3.09 | 1375 | 464.8 | 4.206 | – |
+| locked | 1 | on | 4/5 | 5.29 | 1150 | 220.8 | 4.193 | 1.00 |
+| locked | 2 | on | 3/5 | 3.08 | 1000 | 330.4 | 4.195 | 1.72 |
+| locked | 4 | on | 3/5 | 2.83 | 1250 | 432.8 | 4.193 | 1.87 |
+| locked | 8 | on | 2/5 | 2.86 | 1375 | 476.9 | 4.216 | – |
 
 What it shows:
 
-- **Threads help, about 2× at best.** Two threads reach 4.20 in about half the time of one
-  (1.7–1.9×), with any variant and GIL setting. Beyond that it flattens: 4 threads reach 1.6–2.4×,
-  and 8 threads get the most steps per second but reach the target too rarely to count.
-- **Collisions cost steps and misses.** One thread needs a median 1,150 steps; 8 threads need
-  1,375–1,400, and only 2 of 5 runs reach the target at all, so the 8-thread speedup is blank.
-  Each thread's Adam takes full-size first steps and works from weights the others are changing
-  under it.
-- **The lock was not the bottleneck.** `locked` is as fast as `hogwild` or faster (463 against
-  310 steps per second at 4 threads, GIL off). The update is a small part of a step, and lock-free
-  threads writing the same arrays at the same time probably pay in cache traffic what the lock
-  would have cost (my reading, not measured).
-- **The GIL barely matters here.** Almost all the time is in numpy's matrix work, which drops the
-  GIL, so the GIL-on rows scale like the GIL-off rows. This is the opposite of kmeans-threads'
-  pure-Python threads.
-- **The noise is about 10%.** `hogwild` and `locked` with 1 thread do identical work (same steps,
-  same score) yet differ by up to 11% in steps per second, and the 1-thread GIL-on rows ran faster
-  than the GIL-off ones; the GIL-off half ran first, on a machine whose load was still falling.
-  Read differences smaller than that as ties.
+- **Threads help, about 2× at best.** With the GIL off, 2 and 4 threads reach 4.20 in about half
+  the time of one thread (1.8–2.2×). 8 threads add nothing over 4: the CPU has 4 cores, and each
+  round of 50 steps splits 7,7,6,6,6,6,6,6 over 8 threads, so they wait on the slowest one.
+- **More threads cost steps and misses, lock or no lock.** One thread needs a median 1,150 steps;
+  4 and 8 threads need 1,250–1,450, and at 8 threads only 2 or 3 of 5 runs reach the target. The
+  `locked` rows pay the same as the `hogwild` rows, so the cost does not come from two threads
+  writing at once. It comes from every thread working from weights the others keep changing, and
+  from 8 separate Adam states each taking full-size first steps (my reading).
+- **The lock does not matter.** `hogwild` and `locked` run within about 7% of each other in steps
+  per second (551 against 513 at 4 threads, GIL off) and reach the target about as fast. The
+  update is a small share of a step (about 15%; the matrix work is most of it), so holding a lock
+  around it costs little.
+- **The GIL matters less than in kmeans-threads, but it matters.** numpy drops the GIL in its
+  matrix work, so threads speed up even with the GIL on (1.6–1.9×). With the GIL off they do
+  18–37% more steps per second at 4 threads (551 and 513 against 403 and 433), which is the
+  Python glue between numpy calls running in parallel.
+- **Medians come from the runs that reached the target.** A row where 2 of 5 runs got there keeps
+  only its faster seeds, so read the `reached` column with the seconds.
 
 ## Run it
 

@@ -125,3 +125,23 @@ def test_table_header_and_dash_for_none():
         "| steps/s | best val bpc | speedup vs 1 thread |"
     )
     assert lines[2] == "| hogwild | 1 | off | 0/5 | – | – | 90.5 | 4.330 | – |"
+
+
+def test_runs_are_interleaved(monkeypatch, corpus):
+    """Each seed runs every thread count and both variants, alternating which variant goes first,
+    so load drift cannot land on one variant or one thread count."""
+    calls = []
+
+    def fake(data, threads, variant, seed, **kw):
+        calls.append((seed, threads, variant))
+        return run(1.0, 50)
+
+    monkeypatch.setattr(bench, "train_threads", fake)
+    rows = bench.run_half(corpus, (1, 2), 2, 50)
+    assert calls == [
+        (0, 1, "hogwild"), (0, 1, "locked"), (0, 2, "hogwild"), (0, 2, "locked"),
+        (1, 1, "locked"), (1, 1, "hogwild"), (1, 2, "locked"), (1, 2, "hogwild"),
+    ]  # fmt: skip
+    assert [(r["variant"], r["threads"], r["runs"]) for r in rows] == [
+        ("hogwild", 1, 2), ("hogwild", 2, 2), ("locked", 1, 2), ("locked", 2, 2),
+    ]  # fmt: skip

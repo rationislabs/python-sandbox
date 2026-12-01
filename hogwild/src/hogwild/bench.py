@@ -88,30 +88,32 @@ def run_half(
     check_blas()
     data = load_data(corpus)
     load = round(os.getloadavg()[0], 2)
-    rows = []
-    for variant in VARIANTS:
+    runs: dict[tuple[str, int], list[Run]] = {
+        (v, t): [] for v in VARIANTS for t in threads
+    }
+    gil_on: dict[tuple[str, int], bool] = dict.fromkeys(runs, False)
+    for seed in range(seeds):
         for t in threads:
-            runs, gil_on = [], False
-            for seed in range(seeds):
-                runs.append(train_threads(data, t, variant, seed, max_steps=max_steps))
-                gil_on |= sys._is_gil_enabled()
-            row = summarize(variant, t, "on" if gil_on else "off", runs)
-            row |= {
-                "max_steps": max_steps,
-                "target": TARGET,
-                "cpu": cpu_name(),
-                "cores": os.process_cpu_count(),
-                "load": load,
-                "python": platform.python_version(),
-                "numpy": np.__version__,
-            }
-            rows.append(row)
-            print(
-                f"{variant} {t} threads, GIL {row['gil']}: reached {row['reached']}, "
-                f"{row['seconds']} s",
-                file=sys.stderr,
-                flush=True,
-            )
+            # alternate which variant goes first, so load drift cannot favour one of them
+            for variant in VARIANTS if seed % 2 == 0 else VARIANTS[::-1]:
+                runs[variant, t].append(
+                    train_threads(data, t, variant, seed, max_steps=max_steps)
+                )
+                gil_on[variant, t] |= sys._is_gil_enabled()
+        print(f"seed {seed} done", file=sys.stderr, flush=True)
+    rows = []
+    for (variant, t), rs in runs.items():
+        row = summarize(variant, t, "on" if gil_on[variant, t] else "off", rs)
+        row |= {
+            "max_steps": max_steps,
+            "target": TARGET,
+            "cpu": cpu_name(),
+            "cores": os.process_cpu_count(),
+            "load": load,
+            "python": platform.python_version(),
+            "numpy": np.__version__,
+        }
+        rows.append(row)
     return rows
 
 
