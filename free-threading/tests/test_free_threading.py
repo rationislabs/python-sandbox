@@ -28,3 +28,18 @@ def test_hashlib_is_imported_lazily():
         check=True,
     )
     assert out.stdout.strip() == "False"
+
+
+def test_main_refuses_a_build_with_the_gil(monkeypatch, capsys):
+    import pytest
+
+    monkeypatch.setattr(sys, "_is_gil_enabled", lambda: True)
+    with pytest.raises(SystemExit, match="free-threaded"):
+        ft.main()
+    assert "GIL on" in capsys.readouterr().out
+
+
+def test_main_reports_the_gil_off(capsys):
+    ft.main()
+    out = capsys.readouterr().out
+    assert "GIL off" in out and out.count("'") == 16  # eight digests
